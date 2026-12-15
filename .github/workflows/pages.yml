@@ -1,0 +1,76 @@
+name: Validate and deploy GMining Reports
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'index.html'
+      - 'css/**'
+      - 'js/**'
+      - 'assets/**'
+      - 'manifest.webmanifest'
+      - 'service-worker.js'
+      - 'tests/**'
+      - '.github/workflows/pages.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Run export regression tests
+        run: node tests/test_exports.cjs
+      - name: Run offline form regression tests
+        run: node tests/test_field_forms.cjs
+      - name: Configure Pages
+        uses: actions/configure-pages@v5
+      - name: Prepare static PWA
+        shell: bash
+        run: |
+          mkdir -p _site
+          cp index.html manifest.webmanifest service-worker.js _site/
+          cp -R assets css js _site/
+          find _site -type f -name '*.md' -delete
+          touch _site/.nojekyll
+          node <<'NODE'
+          const fs = require('node:fs');
+          const path = require('node:path');
+          const assert = require('node:assert/strict');
+          const root = '_site';
+          const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+          const sw = fs.readFileSync(path.join(root, 'service-worker.js'), 'utf8');
+          const manifest = JSON.parse(fs.readFileSync(path.join(root, 'manifest.webmanifest'), 'utf8'));
+          const refs = [...html.matchAll(/(?:src|href)="((?:assets|css|js)\/[^"]+)"/g)].map(m => m[1]);
+          const cache = sw.match(/const ASSETS=\[([^\]]+)\]/);
+          assert(cache, 'Missing offline asset list');
+          refs.push(...[...cache[1].matchAll(/'([^']+)'/g)].map(m => m[1]));
+          refs.push(manifest.start_url, ...manifest.icons.map(i => i.src));
+          for (const ref of refs) assert(fs.existsSync(path.join(root, ref)), 'Missing published asset: ' + ref);
+          console.log('Static and offline assets verified: ' + new Set(refs).size);
+          NODE
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: _site
+      - name: Deploy GMining Reports
+        id: deployment
+        uses: actions/deploy-pages@v4
