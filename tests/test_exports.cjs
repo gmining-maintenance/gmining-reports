@@ -1,7 +1,9 @@
-/* Teste estrutural dos exportadores offline, sem bibliotecas externas. Execute: node tests/test_exports.cjs */
+/* Teste estrutural dos exportadores offline. jsdom fornece DOMParser apenas no ambiente Node de testes. */
 const vm = require('vm'), fs = require('fs'), path = require('path'), assert = require('assert');
+const { JSDOM } = require('jsdom');
+const { DOMParser } = new JSDOM('').window;
 const root = path.resolve(__dirname, '..');
-const ctx = { TextEncoder, Blob, Uint8Array, DataView, Date, atob, URL, setTimeout, console };
+const ctx = { TextEncoder, Blob, Uint8Array, DataView, Date, atob, URL, setTimeout, console, DOMParser };
 ctx.window = ctx; vm.createContext(ctx);
 const indexSource = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
 const modules = [...indexSource.matchAll(/<script defer src="(js\/checklists\/[^"]+)"><\/script>/g)].map(m=>m[1]);
@@ -12,6 +14,10 @@ for (const file of modules) assert(swSource.includes("'./" + file + "'"), 'Fora 
 for (const file of ['js/logo-data.js', 'js/zip.js', 'js/document.js', 'js/exports.js', 'js/checklists-data.js', ...modules]) {
   vm.runInContext(fs.readFileSync(path.join(root, file), 'utf8'), ctx, { filename: file });
 }
+
+// Exercita o parser real usado por HTML/DOCX, sem simular seus resultados.
+assert.strictEqual(ctx.GMINExport.cleanRich('<strong>Teste</strong><br><em>OK</em><script>ignorar</script>'), '<b>Teste</b><br><i>OK</i>');
+assert.strictEqual(ctx.GMINExport.plainRich('<p>Primeira</p><p>Segunda</p>'), 'Primeira\nSegunda');
 
 // Contrato da interface de inserção de fotografias (captura nativa e galeria).
 const appSource = fs.readFileSync(path.join(root, 'js/app.js'), 'utf8');

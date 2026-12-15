@@ -37,6 +37,8 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Install test-only DOM implementation
+        run: npm install --no-save --no-package-lock --ignore-scripts --no-audit --no-fund jsdom@26.1.0
       - name: Run export regression tests
         run: node tests/test_exports.cjs
       - name: Run offline form regression tests
