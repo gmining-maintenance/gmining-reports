@@ -9,7 +9,7 @@ const swSource = fs.readFileSync(path.join(root, 'service-worker.js'), 'utf8');
 assert.strictEqual(modules.length, 12);
 assert.strictEqual(new Set(modules).size, modules.length);
 for (const file of modules) assert(swSource.includes("'./" + file + "'"), 'Fora do cache offline: ' + file);
-for (const file of ['js/logo-data.js', 'js/zip.js', 'js/exports.js', 'js/checklists-data.js', ...modules]) {
+for (const file of ['js/logo-data.js', 'js/zip.js', 'js/document.js', 'js/exports.js', 'js/checklists-data.js', ...modules]) {
   vm.runInContext(fs.readFileSync(path.join(root, file), 'utf8'), ctx, { filename: file });
 }
 
